@@ -10,7 +10,11 @@
 #include "SaffronInstPrinter.h"
 #include "SaffronMCAsmInfo.h"
 #include "TargetInfo/SaffronTargetInfo.h"
+#include "llvm/MC/MCAsmBackend.h"
+#include "llvm/MC/MCCodeEmitter.h"
 #include "llvm/MC/MCELFStreamer.h"
+#include "llvm/MC/MCObjectWriter.h"
+#include "llvm/MC/MCSection.h"
 #include "llvm/MC/MCInst.h"
 #include "llvm/MC/MCInstrAnalysis.h"
 #include "llvm/MC/MCInstrInfo.h"
@@ -74,6 +78,19 @@ static MCInstPrinter *createSaffronMCInstPrinter(const Triple &,
 
 namespace {
 
+// Instructions are 32-byte bundles, so any section holding one needs 32-byte
+// alignment (the generic ELF default for .text is 4).
+class SaffronELFStreamer : public MCELFStreamer {
+public:
+  using MCELFStreamer::MCELFStreamer;
+
+  void emitInstruction(const MCInst &Inst,
+                       const MCSubtargetInfo &STI) override {
+    getCurrentSectionOnly()->ensureMinAlignment(Align(32));
+    MCELFStreamer::emitInstruction(Inst, STI);
+  }
+};
+
 class SaffronMCInstrAnalysis : public MCInstrAnalysis {
 public:
   explicit SaffronMCInstrAnalysis(const MCInstrInfo *Info)
@@ -94,6 +111,15 @@ public:
 
 } // end anonymous namespace
 
+static MCStreamer *createSaffronELFStreamer(const Triple &,
+                                            MCContext &Ctx,
+                                            std::unique_ptr<MCAsmBackend> &&MAB,
+                                            std::unique_ptr<MCObjectWriter> &&OW,
+                                            std::unique_ptr<MCCodeEmitter> &&CE) {
+  return new SaffronELFStreamer(Ctx, std::move(MAB), std::move(OW),
+                                std::move(CE));
+}
+
 static MCInstrAnalysis *createSaffronMCInstrAnalysis(const MCInstrInfo *Info) {
   return new SaffronMCInstrAnalysis(Info);
 }
@@ -109,4 +135,5 @@ LLVMInitializeSaffronTargetMC() {
   TargetRegistry::RegisterMCAsmBackend(T, createSaffronAsmBackend);
   TargetRegistry::RegisterMCInstPrinter(T, createSaffronMCInstPrinter);
   TargetRegistry::RegisterMCInstrAnalysis(T, createSaffronMCInstrAnalysis);
+  TargetRegistry::RegisterELFStreamer(T, createSaffronELFStreamer);
 }
