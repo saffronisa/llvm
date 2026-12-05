@@ -60,6 +60,7 @@ SaffronTargetLowering::SaffronTargetLowering(const TargetMachine &TM,
   setOperationAction({ISD::BRCOND, ISD::BR_JT}, MVT::Other, Expand);
 
   setOperationAction(ISD::VASTART, MVT::Other, Custom);
+  setOperationAction({ISD::FRAMEADDR, ISD::RETURNADDR}, MVT::i64, Custom);
   setOperationAction({ISD::VAARG, ISD::VACOPY, ISD::VAEND}, MVT::Other,
                      Expand);
   setOperationAction({ISD::STACKSAVE, ISD::STACKRESTORE}, MVT::Other, Expand);
@@ -404,9 +405,52 @@ SDValue SaffronTargetLowering::LowerOperation(SDValue Op,
     return lowerBR_CC(Op, DAG);
   case ISD::VASTART:
     return lowerVASTART(Op, DAG);
+  case ISD::FRAMEADDR:
+    return lowerFRAMEADDR(Op, DAG);
+  case ISD::RETURNADDR:
+    return lowerRETURNADDR(Op, DAG);
   default:
     llvm_unreachable("unexpected operation to lower");
   }
+}
+
+// Frame records (SaffronFrameLowering): fp = sp at entry, the return address
+// is saved at fp - 8 and the caller's fp at fp - 16.
+SDValue SaffronTargetLowering::lowerFRAMEADDR(SDValue Op,
+                                              SelectionDAG &DAG) const {
+  MachineFunction &MF = DAG.getMachineFunction();
+  MF.getFrameInfo().setFrameAddressIsTaken(true);
+  SDLoc DL(Op);
+  unsigned Depth = Op.getConstantOperandVal(0);
+  SDValue Frame =
+      DAG.getCopyFromReg(DAG.getEntryNode(), DL, Saffron::R18, MVT::i64);
+  while (Depth--) {
+    SDValue Ptr = DAG.getNode(ISD::ADD, DL, MVT::i64, Frame,
+                              DAG.getSignedConstant(-16, DL, MVT::i64));
+    Frame = DAG.getLoad(MVT::i64, DL, DAG.getEntryNode(), Ptr,
+                        MachinePointerInfo());
+  }
+  return Frame;
+}
+
+SDValue SaffronTargetLowering::lowerRETURNADDR(SDValue Op,
+                                               SelectionDAG &DAG) const {
+  MachineFunction &MF = DAG.getMachineFunction();
+  MF.getFrameInfo().setReturnAddressIsTaken(true);
+  SDLoc DL(Op);
+  unsigned Depth = Op.getConstantOperandVal(0);
+  if (Depth) {
+    SDValue Frame = lowerFRAMEADDR(
+        DAG.getNode(ISD::FRAMEADDR, DL, MVT::i64,
+                    DAG.getConstant(Depth, DL, MVT::i64)),
+        DAG);
+    SDValue Ptr = DAG.getNode(ISD::ADD, DL, MVT::i64, Frame,
+                              DAG.getSignedConstant(-8, DL, MVT::i64));
+    return DAG.getLoad(MVT::i64, DL, DAG.getEntryNode(), Ptr,
+                       MachinePointerInfo());
+  }
+  Register Reg = MF.addLiveIn(Saffron::R1, &Saffron::GPRRegClass);
+  return DAG.getCopyFromReg(DAG.getEntryNode(), DL, Reg, MVT::i64);
 }
 
 SDValue SaffronTargetLowering::lowerAddress(SDValue Op,
