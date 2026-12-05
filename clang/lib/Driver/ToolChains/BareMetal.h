@@ -59,6 +59,10 @@ public:
   CXXStdlibType GetDefaultCXXStdlibType() const override;
 
   RuntimeLibType GetDefaultRuntimeLibType() const override;
+  // Saffron has no GNU binutils port: link with lld.
+  const char *getDefaultLinker() const override {
+    return getTriple().getArch() == llvm::Triple::saffron ? "ld.lld" : "ld";
+  }
 
   UnwindLibType GetUnwindLibType(const llvm::opt::ArgList &Args) const override;
 

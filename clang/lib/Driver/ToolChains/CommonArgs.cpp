@@ -101,6 +101,7 @@ static bool useFramePointerForTargetByDefault(const llvm::opt::ArgList &Args,
   case llvm::Triple::loongarch32:
   case llvm::Triple::loongarch64:
   case llvm::Triple::m68k:
+  case llvm::Triple::saffron:
     return !clang::driver::tools::areOptimizationsEnabled(Args);
   default:
     break;
@@ -610,6 +611,8 @@ const char *tools::getLDMOption(const llvm::Triple &T, const ArgList &Args) {
     return "elf32lriscv";
   case llvm::Triple::riscv64:
     return "elf64lriscv";
+  case llvm::Triple::saffron:
+    return "elf64saffron";
   case llvm::Triple::riscv32be:
     return "elf32briscv";
   case llvm::Triple::riscv64be:
