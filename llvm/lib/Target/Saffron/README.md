@@ -9,7 +9,7 @@ emulator. The ISA reference is `docs/isa.md` and the ABI / ELF spec is
 | Milestone | State |
 |-----------|-------|
 | M1: MC layer (assembler, disassembler, ELF writer) | done |
-| M2: lld (`lld/ELF/Arch/Saffron.cpp`) | not started |
+| M2: lld (`lld/ELF/Arch/Saffron.cpp`) | done: static linking |
 | M3: code generation and clang target | not started |
 | M4: crt0, compiler-rt builtins | not started |
 | M5: VLIW packetizer | not started |
@@ -36,6 +36,14 @@ cannot generate Saffron code yet.
 Not yet: the `pred rN` annotation and explicit multi-slot bundles in the
 assembler.
 
+## Linking
+
+`ld.lld` links static executables (no PLT, GOT, TLS or dynamic
+relocations) and checks every relocation's range and alignment. A flat ROM
+image for Yardland: `yardland/tests/llvm/rom.ld` (base `0xF0000`, the reset
+PC), then `llvm-objcopy -O binary`. Yardland's `test_llvm_boot` builds and
+boots one.
+
 ## Build and test
 
 ```
@@ -43,7 +51,9 @@ cmake -G Ninja -S llvm -B build-saffron -DCMAKE_BUILD_TYPE=Release \
   -DLLVM_ENABLE_ASSERTIONS=ON -DLLVM_TARGETS_TO_BUILD= \
   -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Saffron -DLLVM_ENABLE_PROJECTS=lld
 ninja -C build-saffron llvm-mc llvm-objdump llvm-readobj llvm-objcopy
-build-saffron/bin/llvm-lit llvm/test/MC/Saffron llvm/test/MC/Disassembler/Saffron
+ninja -C build-saffron lld
+build-saffron/bin/llvm-lit llvm/test/MC/Saffron llvm/test/MC/Disassembler/Saffron \
+  lld/test/ELF/saffron-*.s
 llvm/utils/saffron/vasm-parity.py --vasm ../vasm/vasmsaffron_oldstyle \
   --llvm-bin build-saffron/bin
 ```
