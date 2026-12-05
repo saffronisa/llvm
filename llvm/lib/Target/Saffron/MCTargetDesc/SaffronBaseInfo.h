@@ -43,7 +43,34 @@ enum Specifier : uint16_t {
   S_HI24,
 };
 
+// Machine operand target flags (address halves for LDIU / LDIUH).
+enum TargetFlags : unsigned {
+  MO_None = 0,
+  MO_LO24 = 1,
+  MO_HI24 = 2,
+};
+
 } // namespace Saffron
+
+namespace SaffronCC {
+// Branch conditions on FLAGS. The values are the selection pattern
+// operands of SaffronISD::BR_CC / SELECT_CC (SaffronPatterns.td).
+enum CondCode : unsigned {
+  EQ = 0,  // ZF
+  NE = 1,  // !ZF
+  LT = 2,  // SF != OF
+  GE = 3,  // SF == OF
+  LTU = 4, // CF
+  GEU = 5, // !CF
+  MI = 6,  // SF
+  PL = 7,  // !SF
+  Invalid = ~0u,
+};
+
+inline CondCode getOppositeCondition(CondCode CC) {
+  return CondCode(unsigned(CC) ^ 1);
+}
+} // namespace SaffronCC
 } // namespace llvm
 
 #endif

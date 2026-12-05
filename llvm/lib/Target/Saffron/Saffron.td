@@ -20,6 +20,8 @@ include "SaffronRegisterInfo.td"
 include "SaffronOperands.td"
 include "SaffronInstrFormats.td"
 include "SaffronInstrInfo.td"
+include "SaffronPatterns.td"
+include "SaffronCallingConv.td"
 
 def SaffronInstrInfo : InstrInfo;
 

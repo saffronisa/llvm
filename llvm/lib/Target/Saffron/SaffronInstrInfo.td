@@ -203,11 +203,24 @@ def : Sz64Alias<"ld">;
 def : Sz64Alias<"lds">;
 def : Sz64Alias<"st">;
 
+let isMoveReg = 1 in
 def MOV   : ARR<0x06, 0, "mov">;
+let isReMaterializable = 1, isAsCheapAsAMove = 1 in {
 def LDI   : ARI<0x07, "ldi", simm24>;   // rd = sext(imm24)
-def LDIH  : ARI<0x08, "ldih", simm24>;  // rd[47:24] = imm, sext bit 47
 def LDIU  : ARI<0x09, "ldiu", uimm24>;  // rd = zext(imm24)
-def LDIUH : ARI<0x0A, "ldiuh", uimm24>; // rd[47:24] = imm, rd[63:48] kept
+}
+
+// LDIH / LDIUH replace bits [47:24] of rd and keep the rest, so rd is both
+// read and written.
+class ALdiHigh<bits<8> opc, string mn, Operand ImmOp>
+    : AluInst<opc, 0, RF_INT, (outs GPR:$rd), (ins GPR:$src, ImmOp:$imm),
+              mn#"\t$rd, $imm"> {
+  let rs1 = 0;
+  let rs2 = 0;
+  let Constraints = "$src = $rd";
+}
+def LDIH  : ALdiHigh<0x08, "ldih", simm24>;  // rd[47:24] = imm, sext bit 47
+def LDIUH : ALdiHigh<0x0A, "ldiuh", uimm24>; // rd[47:24] = imm, rd[63:48] kept
 
 //===----------------------------------------------------------------------===//
 // Arithmetic, logic, shifts
@@ -357,11 +370,14 @@ def JMP_REG : CtrlR<0x4C, "jmp">;
 }
 
 let isCall = 1, Defs = [R1] in {
-def CALL : CtrlT<0x4D, "call">;
+def CALL : CtrlT<0x4D, "call", calltarget>;
 def CALL_REG : CtrlR<0x4E, "call">;
 }
 
-let isReturn = 1, isTerminator = 1, isBarrier = 1, Uses = [R1] in
+// RET jumps to r1. The use is not modelled (as on RISC-V): r1 is callee-saved
+// in the code generator and CALL defines it, so functions that make calls
+// save and restore it.
+let isReturn = 1, isTerminator = 1, isBarrier = 1 in
 def RET : CtrlN<0x4F, "ret">;
 
 def NOP : CtrlN<0x60, "nop">;

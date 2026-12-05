@@ -3244,6 +3244,19 @@ def RISCVSystemLibrary
            DefaultSafeStackGlobals)>;
 
 //===----------------------------------------------------------------------===//
+// Saffron Runtime Libcalls
+//===----------------------------------------------------------------------===//
+
+def isSaffron : RuntimeLibcallPredicate<"TT.getArch() == Triple::saffron">;
+
+// 64-bit defaults (including the __int128 helpers); float is soft-float.
+def SaffronSystemLibrary
+    : SystemRuntimeLibrary<isSaffron,
+      (add DefaultLibcallImpls64,
+           DefaultStackProtector,
+           DefaultSafeStackGlobals)>;
+
+//===----------------------------------------------------------------------===//
 // SPARC Runtime Libcalls
 //===----------------------------------------------------------------------===//
 

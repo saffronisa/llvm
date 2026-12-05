@@ -28,7 +28,7 @@ SaffronMCAsmInfo::SaffronMCAsmInfo(const Triple &, const MCTargetOptions &Opts)
   InternalSymbolPrefix = ".L";
   Data64bitsDirective = "\t.quad\t";
   SupportsDebugInformation = true;
-  ExceptionsType = ExceptionHandling::DwarfCFI;
+  // No unwind tables yet: the prologue emits no CFI (Triple default: None).
   // One instruction is one 32-byte bundle.
   MinInstAlignment = 32;
 }

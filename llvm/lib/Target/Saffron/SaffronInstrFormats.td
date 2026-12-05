@@ -69,8 +69,8 @@ class CtrlR<bits<8> opc, string asmstr>
 }
 
 // PC-relative 32-bit target.
-class CtrlT<bits<8> opc, string asmstr>
-    : CtrlInst<opc, (outs), (ins brtarget:$target), asmstr#"\t$target"> {
+class CtrlT<bits<8> opc, string asmstr, Operand TargetOp = brtarget>
+    : CtrlInst<opc, (outs), (ins TargetOp:$target), asmstr#"\t$target"> {
   bits<32> target;
   let Inst{47-32} = 0;
   let Inst{31-0} = target;
@@ -100,4 +100,23 @@ class AluInst<bits<8> opc, bits<2> sz, bits<5> rfsel, dag outs, dag ins,
   let Inst{27-4} = imm;
   let Inst{3-2} = 0;
   let Inst{1-0} = sz;
+}
+
+//===----------------------------------------------------------------------===//
+// Code generator pseudo-instructions (never encoded)
+//===----------------------------------------------------------------------===//
+
+class SaffronPseudo<dag outs, dag ins, list<dag> pattern = []>
+    : Instruction {
+  let Namespace = "Saffron";
+  let OutOperandList = outs;
+  let InOperandList = ins;
+  let AsmString = "";
+  let Pattern = pattern;
+  let isPseudo = 1;
+  let isCodeGenOnly = 1;
+  let Size = 0;
+  let hasSideEffects = 0;
+  let mayLoad = 0;
+  let mayStore = 0;
 }

@@ -10,12 +10,51 @@ emulator. The ISA reference is `docs/isa.md` and the ABI / ELF spec is
 |-----------|-------|
 | M1: MC layer (assembler, disassembler, ELF writer) | done |
 | M2: lld (`lld/ELF/Arch/Saffron.cpp`) | done: static linking |
-| M3: code generation and clang target | not started |
+| M3: code generation and clang target | done: C, `-O0`..`-O3`, one instruction per bundle |
 | M4: crt0, compiler-rt builtins | not started |
 | M5: VLIW packetizer | not started |
 
-`LLVMInitializeSaffronTarget` is an empty stub until M3, so `llc` and clang
-cannot generate Saffron code yet.
+## Code generation (M3)
+
+`llc -mtriple=saffron` and `clang --target=saffron-unknown-elf` generate code
+for the `docs/abi.md` calling convention:
+
+- SelectionDAG instruction selection (`SaffronPatterns.td`,
+  `SaffronISelLowering.cpp`, `SaffronISelDAGToDAG.cpp`). Legal types are
+  `i64` and `f64`; `i32` and narrower are promoted, `float` is softened.
+- Compares are `CMP`/`CMPI`/`FCMP` glued to a `Bcc` (`BR_CC`) or to a
+  `SELECT_GPR`/`SELECT_FPR` pseudo that the custom inserter turns into a
+  branch diamond. FP conditions that need two FLAGS tests (`ole`, `one`,
+  `uo`, ...) are built from two single-test compares.
+- Constants: `LDI`/`LDIU`, `LDIU`+`LDIH`/`LDIUH` for 48 bits, otherwise
+  two halves joined with `SHL`+`OR`. Addresses: `ldiu %lo24` + `ldiuh %hi24`
+  (small code model). `double` constants go through a GPR and `FMOVI`.
+- Calling convention in C++ (`SaffronISelLowering.cpp`): a0-a7 / f0-f7,
+  even-odd pairs for `i128`, variadic arguments on the stack, `sret`
+  demotion for large returns.
+- Frame lowering: 16-byte stack, ra / s0 at entry-8 / entry-16, frame
+  pointer `s0` when needed, variable-sized objects. Frames must stay under
+  8 MiB (imm24 offsets).
+- `RuntimeLibcalls.td` has a Saffron system library (default libcall names);
+  atomics beyond `FENCE` are `__atomic_*` libcalls.
+
+clang: `clang/lib/Basic/Targets/Saffron.cpp` (LP64, signed `char`,
+`long double` = `double`, `va_list` = `char *`),
+`clang/lib/CodeGen/Targets/Saffron.cpp` (aggregate ABI), and the BareMetal
+driver links with `ld.lld -m elf64saffron`.
+
+```
+clang --target=saffron-unknown-elf -O2 -ffreestanding -nostdlib \
+  -T yardland/tests/llvm/rom.ld crt0.s prog.c -o prog.elf
+llvm-objcopy -O binary prog.elf prog.bin
+```
+
+Yardland's `test_llvm_c` compiles `tests/llvm/c/*.c` this way and compares
+the program's COM1 output with the same program built for the host.
+
+Not yet: compiler-rt (M4; programs provide `memcpy`, soft-float and 128-bit
+helpers themselves), DWARF CFI, PIC, `byval` arguments, packing more than
+one instruction per bundle (M5).
 
 ## What the MC layer does
 
@@ -49,11 +88,14 @@ boots one.
 ```
 cmake -G Ninja -S llvm -B build-saffron -DCMAKE_BUILD_TYPE=Release \
   -DLLVM_ENABLE_ASSERTIONS=ON -DLLVM_TARGETS_TO_BUILD= \
-  -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Saffron -DLLVM_ENABLE_PROJECTS=lld
+  -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Saffron -DLLVM_ENABLE_PROJECTS="clang;lld" \
+  -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-unknown-linux-gnu
 ninja -C build-saffron llvm-mc llvm-objdump llvm-readobj llvm-objcopy
-ninja -C build-saffron lld
+ninja -C build-saffron lld clang llc FileCheck
 build-saffron/bin/llvm-lit llvm/test/MC/Saffron llvm/test/MC/Disassembler/Saffron \
-  lld/test/ELF/saffron-*.s
+  lld/test/ELF/saffron-*.s llvm/test/CodeGen/Saffron \
+  clang/test/CodeGen/saffron-abi.c clang/test/Preprocessor/saffron-target.c \
+  clang/test/Driver/saffron-toolchain.c
 llvm/utils/saffron/vasm-parity.py --vasm ../vasm/vasmsaffron_oldstyle \
   --llvm-bin build-saffron/bin
 ```

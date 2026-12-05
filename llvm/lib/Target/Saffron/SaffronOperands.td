@@ -24,7 +24,7 @@ def BrTargetAsmOperand : SaffronAsmOperand<"BrTarget">;
 
 // Signed 24-bit ALU immediate, printed with '#'. May be a symbolic
 // expression (R_SAFFRON_IMM24) or %lo24()/%hi24() of one.
-def simm24 : Operand<i64> {
+def simm24 : Operand<i64>, ImmLeaf<i64, [{ return isInt<24>(Imm); }]> {
   let ParserMatchClass = SImm24AsmOperand;
   let EncoderMethod = "getImm24OpValue";
   let DecoderMethod = "decodeSImm24";
@@ -33,7 +33,7 @@ def simm24 : Operand<i64> {
 }
 
 // Unsigned 24-bit ALU immediate (LDIU, LDIUH, DCFLUSH, DMASTART).
-def uimm24 : Operand<i64> {
+def uimm24 : Operand<i64>, ImmLeaf<i64, [{ return isUInt<24>(Imm); }]> {
   let ParserMatchClass = UImm24AsmOperand;
   let EncoderMethod = "getImm24OpValue";
   let DecoderMethod = "decodeUImm24";
@@ -42,7 +42,7 @@ def uimm24 : Operand<i64> {
 }
 
 // Memory offset: a signed imm24 printed without '#'.
-def memoff : Operand<i64> {
+def memoff : Operand<i64>, ImmLeaf<i64, [{ return isInt<24>(Imm); }]> {
   let ParserMatchClass = SImm24AsmOperand;
   let EncoderMethod = "getImm24OpValue";
   let DecoderMethod = "decodeSImm24";
@@ -75,3 +75,13 @@ def brtarget : Operand<OtherVT> {
   let OperandType = "OPERAND_PCREL";
 }
 
+
+// CALL target: the same encoding as brtarget, but typed i64 so that call
+// patterns can place a tglobaladdr / texternalsym in it.
+def calltarget : Operand<i64> {
+  let ParserMatchClass = BrTargetAsmOperand;
+  let EncoderMethod = "getBranchTargetOpValue";
+  let DecoderMethod = "decodeBranchTarget";
+  let PrintMethod = "printBranchTarget";
+  let OperandType = "OPERAND_PCREL";
+}
