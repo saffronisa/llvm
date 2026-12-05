@@ -898,6 +898,9 @@ set(riscv64_SOURCES
   ${riscv_SOURCES}
 )
 
+# long double is double on Saffron, so no TF sources.
+set(saffron_SOURCES ${GENERIC_SOURCES})
+
 set(sparc_SOURCES ${GENERIC_SOURCES} ${GENERIC_TF_SOURCES})
 set(sparcv9_SOURCES ${GENERIC_SOURCES} ${GENERIC_TF_SOURCES})
 

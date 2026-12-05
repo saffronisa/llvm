@@ -93,6 +93,7 @@ set(PPC64 powerpc64 powerpc64le)
 set(RISCV32 riscv32)
 set(RISCV64 riscv64)
 set(S390X s390x)
+set(SAFFRON saffron)
 set(SPARC sparc)
 set(SPARCV9 sparcv9)
 set(SPIRV64 spirv64)
@@ -110,7 +111,7 @@ endif()
 set(ALL_BUILTIN_SUPPORTED_ARCH
   ${X86} ${X86_64} ${AMDGPU} ${ARM32} ${ARM64} ${AVR}
   ${HEXAGON} ${MIPS32} ${MIPS64} ${NVPTX} ${PPC32} ${PPC64}
-  ${RISCV32} ${RISCV64} ${S390X} ${SPARC} ${SPARCV9} ${SPIRV64}
+  ${RISCV32} ${RISCV64} ${S390X} ${SAFFRON} ${SPARC} ${SPARCV9} ${SPIRV64}
   ${WASM32} ${WASM64} ${VE} ${LOONGARCH64} ${M68K})
 
 include(CompilerRTUtils)

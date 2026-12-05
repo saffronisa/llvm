@@ -11,7 +11,7 @@ emulator. The ISA reference is `docs/isa.md` and the ABI / ELF spec is
 | M1: MC layer (assembler, disassembler, ELF writer) | done |
 | M2: lld (`lld/ELF/Arch/Saffron.cpp`) | done: static linking |
 | M3: code generation and clang target | done: C, `-O0`..`-O3`, one instruction per bundle |
-| M4: crt0, compiler-rt builtins | not started |
+| M4: crt0, compiler-rt builtins, picolibc | done |
 | M5: VLIW packetizer | not started |
 
 ## Code generation (M3)
@@ -52,9 +52,48 @@ llvm-objcopy -O binary prog.elf prog.bin
 Yardland's `test_llvm_c` compiles `tests/llvm/c/*.c` this way and compares
 the program's COM1 output with the same program built for the host.
 
-Not yet: compiler-rt (M4; programs provide `memcpy`, soft-float and 128-bit
-helpers themselves), DWARF CFI, PIC, `byval` arguments, packing more than
-one instruction per bundle (M5).
+Not yet: DWARF CFI, PIC, TLS, `byval` arguments, native atomics, packing
+more than one instruction per bundle (M5).
+
+## Runtime (M4)
+
+compiler-rt builtins (generic C sources; `long double` is `double`, so no
+TF sources) build standalone with the Saffron clang and install into the
+resource directory, where the BareMetal driver finds them:
+
+```
+B=$PWD/build-saffron/bin
+cmake -G Ninja -S compiler-rt/lib/builtins -B build-saffron-builtins \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Generic \
+  -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+  -DCMAKE_C_COMPILER=$B/clang -DCMAKE_CXX_COMPILER=$B/clang++ \
+  -DCMAKE_ASM_COMPILER=$B/clang -DCMAKE_C_COMPILER_TARGET=saffron-unknown-elf \
+  -DCMAKE_CXX_COMPILER_TARGET=saffron-unknown-elf \
+  -DCMAKE_ASM_COMPILER_TARGET=saffron-unknown-elf \
+  -DCMAKE_AR=$B/llvm-ar -DCMAKE_RANLIB=$B/llvm-ranlib -DCMAKE_NM=$B/llvm-nm \
+  -DCMAKE_C_FLAGS=-ffreestanding -DCOMPILER_RT_BAREMETAL_BUILD=ON \
+  -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=ON \
+  -DCMAKE_DISABLE_FIND_PACKAGE_LLVM=ON \
+  -DCMAKE_INSTALL_PREFIX=$PWD/build-saffron/lib/clang/23
+ninja -C build-saffron-builtins install
+```
+
+picolibc (Saffron port on branch `saffron` of the picolibc checkout next to
+this repository) installs into the driver's sysroot:
+
+```
+cd ../picolibc && PATH=../llvm/build-saffron/bin:$PATH meson setup build-saffron \
+  --cross-file scripts/cross-clang-saffron-unknown-elf.txt -Dmultilib=false \
+  -Dsemihost=false -Dthread-local-storage=false -Datomic-ungetc=false \
+  -Dtests=false -Dspecsdir=none -Dbuildtype=minsize \
+  -Dprefix=$PWD/../llvm/build-saffron/lib/clang-runtimes/saffron-unknown-elf \
+  -Dincludedir=include -Dlibdir=lib
+ninja -C build-saffron install
+```
+
+A program then links with
+`clang --target=saffron-unknown-elf -nostartfiles prog.c glue.c -lcrt0-hosted -lm -T picolibc.ld`;
+Yardland's `test_llvm_libc` (`tests/llvm/libc/`) is the example.
 
 ## What the MC layer does
 

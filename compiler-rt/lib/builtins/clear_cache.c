@@ -222,6 +222,12 @@ void __clear_cache(void *start, void *end) {
 
   // Instruction sync barrier ensures subsequent fetches see the new code.
   __asm__ volatile("isync");
+#elif defined(__saffron__)
+  // The I-cache is not coherent with stores; drop all of it (writes go
+  // through to RAM, so the data side needs nothing).
+  (void)start;
+  (void)end;
+  __asm__ volatile("icflush" ::: "memory");
 #else
 #if __APPLE__
   // On Darwin, sys_icache_invalidate() provides this functionality
