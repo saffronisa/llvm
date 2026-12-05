@@ -519,6 +519,12 @@ static std::string computeWebAssemblyDataLayout(const Triple &TT) {
                                       "i128:128-n32:64-S128-ni:1:10:20");
 }
 
+static std::string computeSaffronDataLayout() {
+  // docs/abi.md (saffron repo): LP64, little-endian, 16-byte stack alignment.
+  // Keep in sync with clang/lib/Basic/Targets/Saffron.cpp.
+  return "e-m:e-p:64:64-i64:64-i128:128-f64:64-n64-S128";
+}
+
 static std::string computeVEDataLayout(const Triple &T) {
   // Aurora VE is little endian
   std::string Ret = "e";
@@ -648,6 +654,8 @@ std::string Triple::computeDataLayout(StringRef ABIName) const {
     return computeWebAssemblyDataLayout(*this);
   case Triple::ve:
     return computeVEDataLayout(*this);
+  case Triple::saffron:
+    return computeSaffronDataLayout();
 
   case Triple::amdil:
   case Triple::amdil64:

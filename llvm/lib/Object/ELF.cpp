@@ -162,6 +162,13 @@ StringRef llvm::object::getELFRelocationTypeName(uint32_t Machine,
       break;
     }
     break;
+  case ELF::EM_SAFFRON:
+    switch (Type) {
+#include "llvm/BinaryFormat/ELFRelocs/Saffron.def"
+    default:
+      break;
+    }
+    break;
   case ELF::EM_CSKY:
     switch (Type) {
 #include "llvm/BinaryFormat/ELFRelocs/CSKY.def"
@@ -242,6 +249,8 @@ uint32_t llvm::object::getELFRelativeRelocationType(uint32_t Machine) {
     return ELF::R_CKCORE_RELATIVE;
   case ELF::EM_VE:
     return ELF::R_VE_RELATIVE;
+  case ELF::EM_SAFFRON:
+    break;
   case ELF::EM_AMDGPU:
     break;
   case ELF::EM_BPF:

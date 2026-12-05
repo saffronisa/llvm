@@ -356,6 +356,7 @@ void ScalarEnumerationTraits<ELFYAML::ELF_EM>::enumeration(
   ECase(EM_LANAI);
   ECase(EM_BPF);
   ECase(EM_VE);
+  ECase(EM_SAFFRON);
   ECase(EM_CSKY);
   ECase(EM_LOONGARCH);
   ECase(EM_INTELGT);
@@ -899,6 +900,9 @@ void ScalarEnumerationTraits<ELFYAML::ELF_REL>::enumeration(
     break;
   case ELF::EM_VE:
 #include "llvm/BinaryFormat/ELFRelocs/VE.def"
+    break;
+  case ELF::EM_SAFFRON:
+#include "llvm/BinaryFormat/ELFRelocs/Saffron.def"
     break;
   case ELF::EM_CSKY:
 #include "llvm/BinaryFormat/ELFRelocs/CSKY.def"

@@ -1351,6 +1351,8 @@ StringRef ELFObjectFile<ELFT>::getFileFormatName() const {
       return "elf64-bpf";
     case ELF::EM_VE:
       return "elf64-ve";
+    case ELF::EM_SAFFRON:
+      return "elf64-saffron";
     case ELF::EM_LOONGARCH:
       return "elf64-loongarch";
     default:
@@ -1441,6 +1443,8 @@ template <class ELFT> Triple::ArchType ELFObjectFile<ELFT>::getArch() const {
 
   case ELF::EM_VE:
     return Triple::ve;
+  case ELF::EM_SAFFRON:
+    return Triple::saffron;
   case ELF::EM_CSKY:
     return Triple::csky;
 

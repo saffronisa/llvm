@@ -1,0 +1,14 @@
+#ifndef ELF_RELOC
+#error "ELF_RELOC must be defined"
+#endif
+
+// Saffron relocations, see docs/abi.md §6 in the saffron repository.
+ELF_RELOC(R_SAFFRON_NONE,         0)
+ELF_RELOC(R_SAFFRON_64,           1)
+ELF_RELOC(R_SAFFRON_32,           2)
+ELF_RELOC(R_SAFFRON_PCREL32,      3)
+ELF_RELOC(R_SAFFRON_IMM24,        4)
+ELF_RELOC(R_SAFFRON_ABS_LO24,     5)
+ELF_RELOC(R_SAFFRON_ABS_HI24,     6)
+ELF_RELOC(R_SAFFRON_PCREL_DATA32, 7)
+ELF_RELOC(R_SAFFRON_PCREL_DATA64, 8)
