@@ -78,6 +78,7 @@ def generate():
         "tlbi r10", "tlbi r0",
         "dmastart r1, r2, r3, #4096",
         "dmawait r2",
+        "rsr r5, #0", "rsr tp, #4", "wsr #1, r6", "wsr #3, at",
         "fld f1, [r3]", "fld f31, [sp + 24]", "fld f2, [r4 + -16]",
         "fst [r3], f1", "fst [fp + 8], f30",
         "fmovi f3, r4", "fmovi r5, f6",

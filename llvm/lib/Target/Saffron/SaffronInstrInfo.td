@@ -323,6 +323,18 @@ def DMAWAIT : AluInst<0x6A, 0, RF_INT, (outs), (ins GPR:$rd), "dmawait\t$rd"> {
   let rs2 = 0;
   let imm = 0;
 }
+// System registers (ISA 2026.12.0, privileged): IMM24 = SR number
+// (0 CPUINFO, 1 VBASE, 2 TFBASE, 3 SCRATCH, 4 KSP).
+def RSR : AluInst<0x74, 0, RF_INT, (outs GPR:$rd), (ins uimm24:$imm),
+                  "rsr\t$rd, $imm"> {
+  let rs1 = 0;
+  let rs2 = 0;
+}
+def WSR : AluInst<0x75, 0, RF_INT, (outs), (ins uimm24:$imm, GPR:$rs1),
+                  "wsr\t$imm, $rs1"> {
+  let rd = 0;
+  let rs2 = 0;
+}
 }
 
 //===----------------------------------------------------------------------===//
