@@ -24,8 +24,20 @@ fld r1, [r2]
 ld r1, [f2x]
 # CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: unrecognized instruction mnemonic
 foo r1
-# CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: 'pred' is not supported yet
-pred r3
+# CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: the predicate must be one of r1-r15 (r0 = none)
+pred r16
+
+# CHECK: :[[@LINE+1]]:1: error: the control operation must be the last operation of a bundle
+beq . || add r3, r3, r3
+
+# CHECK: :[[@LINE+1]]:1: error: the control operation must be the last operation of a bundle
+bra . || ret
+
+# CHECK: :[[@LINE+1]]:55: error: a bundle has only three ALU slots
+add r1, r1, r1 || add r1, r1, r1 || add r1, r1, r1 || add r1, r1, r1
+
+# CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: expected an operation after '||'
+add r3, r4, r5 ||
 # CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: unrecognized instruction mnemonic, did you mean: add.32?
 add.24 r1, r2, r3
 # CHECK: :[[@LINE+1]]:{{[0-9]+}}: error: unknown specifier, expected %lo24 or %hi24

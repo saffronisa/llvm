@@ -6,8 +6,7 @@ declare ptr @llvm.frameaddress.p0(i32)
 declare ptr @llvm.returnaddress(i32)
 
 ; CHECK-LABEL: ra0:
-; CHECK: mov r3, r1
-; CHECK-NEXT: ret
+; CHECK: mov r3, r1 || ret
 define ptr @ra0() {
   %r = call ptr @llvm.returnaddress(i32 0)
   ret ptr %r

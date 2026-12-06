@@ -4,14 +4,9 @@
 define i64 @loads(ptr %p) {
 ; CHECK-LABEL: loads:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ld r4, [r3 + 8]
-; CHECK-NEXT:    lds.32 r5, [r3 + -4]
-; CHECK-NEXT:    ld.16 r6, [r3 + 0]
-; CHECK-NEXT:    lds.8 r3, [r3 + 100]
-; CHECK-NEXT:    add r4, r4, r5
-; CHECK-NEXT:    add r4, r4, r6
-; CHECK-NEXT:    add r3, r4, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ld r4, [r3 + 8] || lds.32 r5, [r3 + -4] || ld.16 r6, [r3 + 0]
+; CHECK-NEXT:    lds.8 r3, [r3 + 100] || add r4, r4, r5 || add r4, r4, r6
+; CHECK-NEXT:    add r3, r4, r3 || ret
   %a = getelementptr i8, ptr %p, i64 8
   %v64 = load i64, ptr %a
   %b = getelementptr i8, ptr %p, i64 -4
@@ -31,11 +26,8 @@ define i64 @loads(ptr %p) {
 define void @stores(ptr %p, i64 %v) {
 ; CHECK-LABEL: stores:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    st [r3 + 0], r4
-; CHECK-NEXT:    st.32 [r3 + 8], r4
-; CHECK-NEXT:    st.16 [r3 + 12], r4
-; CHECK-NEXT:    st.8 [r3 + 14], r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    st [r3 + 0], r4 || st.32 [r3 + 8], r4 || st.16 [r3 + 12], r4
+; CHECK-NEXT:    st.8 [r3 + 14], r4 || ret
   store i64 %v, ptr %p
   %a = getelementptr i8, ptr %p, i64 8
   %t32 = trunc i64 %v to i32
@@ -52,10 +44,7 @@ define void @stores(ptr %p, i64 %v) {
 define double @fp_mem(ptr %p) {
 ; CHECK-LABEL: fp_mem:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    fld f0, [r3 + 24]
-; CHECK-NEXT:    fadd f0, f0, f0
-; CHECK-NEXT:    fst [r3], f0
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    fld f0, [r3 + 24] || fadd f0, f0, f0 || fst [r3], f0 || ret
   %a = getelementptr i8, ptr %p, i64 24
   %v = load double, ptr %a
   %s = fadd double %v, %v
@@ -66,11 +55,8 @@ define double @fp_mem(ptr %p) {
 define i64 @far_offset(ptr %p) {
 ; CHECK-LABEL: far_offset:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r4, #0
-; CHECK-NEXT:    ldih r4, #1
-; CHECK-NEXT:    add r3, r3, r4
-; CHECK-NEXT:    ld r3, [r3 + 0]
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r4, #0 || ldih r4, #1 || add r3, r3, r4
+; CHECK-NEXT:    ld r3, [r3 + 0] || ret
   %a = getelementptr i8, ptr %p, i64 16777216
   %v = load i64, ptr %a
   ret i64 %v

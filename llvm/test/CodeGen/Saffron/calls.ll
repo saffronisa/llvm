@@ -11,8 +11,7 @@ declare i64 @vararg(i64, ...)
 define i64 @leaf(i64 %a) {
 ; CHECK-LABEL: leaf:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r3, r3, #1
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r3, r3, #1 || ret
   %r = add i64 %a, 1
   ret i64 %r
 }
@@ -20,17 +19,10 @@ define i64 @leaf(i64 %a) {
 define i64 @calls(i64 %x) {
 ; CHECK-LABEL: calls:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    st [r2 + 0], r18 ; 8-byte Folded Spill
-; CHECK-NEXT:    mov r18, r3
-; CHECK-NEXT:    ldi r4, #3
-; CHECK-NEXT:    call callee
-; CHECK-NEXT:    add r3, r3, r18
-; CHECK-NEXT:    ld r18, [r2 + 0] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || st [r2 + 0], r18 ; 16-byte Folded Spill
+; CHECK-NEXT:    mov r18, r3 || ldi r4, #3 || call callee
+; CHECK-NEXT:    add r3, r3, r18 || ld r18, [r2 + 0] || ld r1, [r2 + 8] ; 16-byte Folded Reload
+; CHECK-NEXT:    add r2, r2, #16 || ret
   %a = call i64 @callee(i64 %x, i64 3)
   %b = add i64 %a, %x
   ret i64 %b
@@ -39,24 +31,12 @@ define i64 @calls(i64 %x) {
 define i64 @stack_args() {
 ; CHECK-LABEL: stack_args:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-32
-; CHECK-NEXT:    st [r2 + 24], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    ldi r3, #10
-; CHECK-NEXT:    st [r2 + 8], r3
-; CHECK-NEXT:    ldi r3, #9
-; CHECK-NEXT:    st [r2 + 0], r3
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    ldi r4, #2
-; CHECK-NEXT:    ldi r5, #3
-; CHECK-NEXT:    ldi r6, #4
-; CHECK-NEXT:    ldi r7, #5
-; CHECK-NEXT:    ldi r8, #6
-; CHECK-NEXT:    ldi r9, #7
-; CHECK-NEXT:    ldi r10, #8
-; CHECK-NEXT:    call many
-; CHECK-NEXT:    ld r1, [r2 + 24] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #32
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-32 || st [r2 + 24], r1 || ldi r3, #10 ; 8-byte Folded Spill
+; CHECK-NEXT:    st [r2 + 8], r3 || ldi r3, #9 || st [r2 + 0], r3
+; CHECK-NEXT:    ldi r3, #1 || ldi r4, #2 || ldi r5, #3
+; CHECK-NEXT:    ldi r6, #4 || ldi r7, #5 || ldi r8, #6
+; CHECK-NEXT:    ldi r9, #7 || ldi r10, #8 || call many
+; CHECK-NEXT:    ld r1, [r2 + 24] || add r2, r2, #32 || ret ; 8-byte Folded Reload
   %r = call i64 @many(i64 1, i64 2, i64 3, i64 4, i64 5, i64 6, i64 7, i64 8,
                       i64 9, i64 10)
   ret i64 %r
@@ -65,9 +45,7 @@ define i64 @stack_args() {
 define i64 @incoming_stack(i64 %a, i64 %b, i64 %c, i64 %d, i64 %e, i64 %f,
 ; CHECK-LABEL: incoming_stack:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ld r4, [r2 + 8]
-; CHECK-NEXT:    add r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ld r4, [r2 + 8] || add r3, r3, r4 || ret
                            i64 %g, i64 %h, i64 %i, i64 %j) {
   %r = add i64 %a, %j
   ret i64 %r
@@ -76,19 +54,10 @@ define i64 @incoming_stack(i64 %a, i64 %b, i64 %c, i64 %d, i64 %e, i64 %f,
 define i64 @call_vararg() {
 ; CHECK-LABEL: call_vararg:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-32
-; CHECK-NEXT:    st [r2 + 24], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    ldi r3, #2
-; CHECK-NEXT:    st [r2 + 0], r3
-; CHECK-NEXT:    ldi r3, #524288
-; CHECK-NEXT:    ldih r3, #64
-; CHECK-NEXT:    shl r3, r3, #32
-; CHECK-NEXT:    st [r2 + 8], r3
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    call vararg
-; CHECK-NEXT:    ld r1, [r2 + 24] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #32
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-32 || st [r2 + 24], r1 || ldi r3, #2 ; 8-byte Folded Spill
+; CHECK-NEXT:    st [r2 + 0], r3 || ldi r3, #524288 || ldih r3, #64
+; CHECK-NEXT:    shl r3, r3, #32 || st [r2 + 8], r3 || ldi r3, #1 || call vararg
+; CHECK-NEXT:    ld r1, [r2 + 24] || add r2, r2, #32 || ret ; 8-byte Folded Reload
   %r = call i64 (i64, ...) @vararg(i64 1, i64 2, double 3.0)
   ret i64 %r
 }
@@ -96,12 +65,8 @@ define i64 @call_vararg() {
 define i64 @va_start_ptr(i64 %n, ...) {
 ; CHECK-LABEL: va_start_ptr:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    add r3, r2, #16
-; CHECK-NEXT:    st [r2 + 8], r3
-; CHECK-NEXT:    ld r3, [r2 + 16]
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || add r3, r2, #16 || st [r2 + 8], r3
+; CHECK-NEXT:    ld r3, [r2 + 16] || add r2, r2, #16 || ret
   %ap = alloca ptr
   call void @llvm.va_start(ptr %ap)
   %p = load ptr, ptr %ap
@@ -113,24 +78,16 @@ define i64 @va_start_ptr(i64 %n, ...) {
 define i128 @i128_pair(i64 %a, i128 %b) {
 ; CHECK-LABEL: i128_pair:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    mov r4, r6
-; CHECK-NEXT:    mov r3, r5
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    mov r4, r6 || mov r3, r5 || ret
   ret i128 %b
 }
 
 define i64 @indirect(ptr %f) {
 ; CHECK-LABEL: indirect:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    mov r5, r3
-; CHECK-NEXT:    ldi r3, #7
-; CHECK-NEXT:    ldi r4, #8
-; CHECK-NEXT:    call r5
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || mov r5, r3 ; 8-byte Folded Spill
+; CHECK-NEXT:    ldi r3, #7 || ldi r4, #8 || call r5
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = call i64 %f(i64 7, i64 8)
   ret i64 %r
 }
@@ -138,16 +95,9 @@ define i64 @indirect(ptr %f) {
 define i64 @frame(i64 %n) "frame-pointer"="all" {
 ; CHECK-LABEL: frame:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    st [r2 + 0], r18 ; 8-byte Folded Spill
-; CHECK-NEXT:    add r18, r2, #16
-; CHECK-NEXT:    mov r4, r3
-; CHECK-NEXT:    call callee
-; CHECK-NEXT:    ld r18, [r2 + 0] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || st [r2 + 0], r18 ; 16-byte Folded Spill
+; CHECK-NEXT:    add r18, r2, #16 || mov r4, r3 || call callee
+; CHECK-NEXT:    ld r18, [r2 + 0] || ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 16-byte Folded Reload
   %r = call i64 @callee(i64 %n, i64 %n)
   ret i64 %r
 }
@@ -155,25 +105,13 @@ define i64 @frame(i64 %n) "frame-pointer"="all" {
 define i64 @dynamic_alloca(i64 %n) {
 ; CHECK-LABEL: dynamic_alloca:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-32
-; CHECK-NEXT:    st [r2 + 24], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    st [r2 + 16], r18 ; 8-byte Folded Spill
-; CHECK-NEXT:    st [r2 + 8], r19 ; 8-byte Folded Spill
-; CHECK-NEXT:    add r18, r2, #32
-; CHECK-NEXT:    add r4, r3, #15
-; CHECK-NEXT:    and r4, r4, #-16
-; CHECK-NEXT:    sub r19, r2, r4
-; CHECK-NEXT:    mov r2, r19
-; CHECK-NEXT:    ldi r4, #0
-; CHECK-NEXT:    call callee
-; CHECK-NEXT:    ldi r4, #1
-; CHECK-NEXT:    st.8 [r19 + 0], r4
-; CHECK-NEXT:    add r2, r18, #-32
-; CHECK-NEXT:    ld r19, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r18, [r2 + 16] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r1, [r2 + 24] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #32
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-32 || st [r2 + 24], r1 || st [r2 + 16], r18 ; 16-byte Folded Spill
+; CHECK-NEXT:    st [r2 + 8], r19 || add r18, r2, #32 || add r4, r3, #15 ; 8-byte Folded Spill
+; CHECK-NEXT:    and r4, r4, #-16 || sub r19, r2, r4 || mov r2, r19
+; CHECK-NEXT:    ldi r4, #0 || call callee
+; CHECK-NEXT:    ldi r4, #1 || st.8 [r19 + 0], r4 || add r2, r18, #-32
+; CHECK-NEXT:    ld r19, [r2 + 8] || ld r18, [r2 + 16] || ld r1, [r2 + 24] ; 24-byte Folded Reload
+; CHECK-NEXT:    add r2, r2, #32 || ret
   %p = alloca i8, i64 %n
   %r = call i64 @callee(i64 %n, i64 0)
   store i8 1, ptr %p
@@ -184,8 +122,7 @@ define i64 @dynamic_alloca(i64 %n) {
 define void @sret(ptr sret(%struct.S) %out, i64 %x) {
 ; CHECK-LABEL: sret:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    st [r3 + 0], r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    st [r3 + 0], r4 || ret
   store i64 %x, ptr %out
   ret void
 }

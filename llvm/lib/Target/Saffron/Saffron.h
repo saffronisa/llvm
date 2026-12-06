@@ -22,12 +22,14 @@ class SaffronTargetMachine;
 
 FunctionPass *createSaffronISelDag(SaffronTargetMachine &TM,
                                    CodeGenOptLevel OptLevel);
+FunctionPass *createSaffronPacketizer();
 
 void lowerSaffronMachineInstrToMCInst(const MachineInstr *MI, MCInst &OutMI,
                                       AsmPrinter &AP);
 
 void initializeSaffronAsmPrinterPass(PassRegistry &);
 void initializeSaffronDAGToDAGISelLegacyPass(PassRegistry &);
+void initializeSaffronPacketizerPass(PassRegistry &);
 } // namespace llvm
 
 #endif

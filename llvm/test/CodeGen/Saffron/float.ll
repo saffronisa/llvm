@@ -8,14 +8,9 @@
 define float @fadd_f32(float %a, float %b) {
 ; CHECK-LABEL: fadd_f32:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    add.32 r4, r4, #0
-; CHECK-NEXT:    call __addsf3
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || add.32 r3, r3, #0 ; 8-byte Folded Spill
+; CHECK-NEXT:    add.32 r4, r4, #0 || call __addsf3
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = fadd float %a, %b
   ret float %r
 }
@@ -23,13 +18,8 @@ define float @fadd_f32(float %a, float %b) {
 define double @fpext(float %a) {
 ; CHECK-LABEL: fpext:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    call __extendsfdf2
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || add.32 r3, r3, #0 || call __extendsfdf2 ; 8-byte Folded Spill
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = fpext float %a to double
   ret double %r
 }
@@ -37,12 +27,8 @@ define double @fpext(float %a) {
 define float @fptrunc(double %a) {
 ; CHECK-LABEL: fptrunc:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    call __truncdfsf2
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || call __truncdfsf2 ; 8-byte Folded Spill
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = fptrunc double %a to float
   ret float %r
 }
@@ -50,18 +36,10 @@ define float @fptrunc(double %a) {
 define double @fpext_mul(float %a, double %b) {
 ; CHECK-LABEL: fpext_mul:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    fst [r2], f16 ; 8-byte Folded Spill
-; CHECK-NEXT:    fmovi r31, f0
-; CHECK-NEXT:    fmovi f16, r31
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    call __extendsfdf2
-; CHECK-NEXT:    fmul f0, f0, f16
-; CHECK-NEXT:    fld f16, [r2] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || fst [r2], f16 ; 16-byte Folded Spill
+; CHECK-NEXT:    fmovi r31, f0 || fmovi f16, r31 || add.32 r3, r3, #0 || call __extendsfdf2
+; CHECK-NEXT:    fmul f0, f0, f16 || fld f16, [r2] || ld r1, [r2 + 8] ; 16-byte Folded Reload
+; CHECK-NEXT:    add r2, r2, #16 || ret
   %e = fpext float %a to double
   %r = fmul double %e, %b
   ret double %r
@@ -70,22 +48,14 @@ define double @fpext_mul(float %a, double %b) {
 define i1 @fcmp_f32(float %a, float %b) {
 ; CHECK-LABEL: fcmp_f32:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    add.32 r4, r4, #0
-; CHECK-NEXT:    call __ltsf2
-; CHECK-NEXT:    shl r3, r3, #32
-; CHECK-NEXT:    sar r4, r3, #32
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    cmp r4, #0
-; CHECK-NEXT:    blt .LBB4_2
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || add.32 r3, r3, #0 ; 8-byte Folded Spill
+; CHECK-NEXT:    add.32 r4, r4, #0 || call __ltsf2
+; CHECK-NEXT:    shl r3, r3, #32 || sar r4, r3, #32 || ldi r3, #1
+; CHECK-NEXT:    cmp r4, #0 || blt .LBB4_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB4_2:
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = fcmp olt float %a, %b
   ret i1 %r
 }
@@ -93,13 +63,8 @@ define i1 @fcmp_f32(float %a, float %b) {
 define i32 @fptosi_f32(float %a) {
 ; CHECK-LABEL: fptosi_f32:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    call __fixsfdi
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || add.32 r3, r3, #0 || call __fixsfdi ; 8-byte Folded Spill
+; CHECK-NEXT:    ld r1, [r2 + 8] || add r2, r2, #16 || ret ; 8-byte Folded Reload
   %r = fptosi float %a to i32
   ret i32 %r
 }

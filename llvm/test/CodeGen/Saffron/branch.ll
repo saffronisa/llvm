@@ -6,8 +6,7 @@
 define i64 @select_slt(i64 %a, i64 %b) {
 ; CHECK-LABEL: select_slt:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    cmp r3, r4
-; CHECK-NEXT:    blt .LBB0_2
+; CHECK-NEXT:    cmp r3, r4 || blt .LBB0_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    mov r3, r4
 ; CHECK-NEXT:  .LBB0_2:
@@ -20,10 +19,7 @@ define i64 @select_slt(i64 %a, i64 %b) {
 define i64 @setcc_ugt_imm(i64 %a) {
 ; CHECK-LABEL: setcc_ugt_imm:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    mov r4, r3
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    cmp r4, #101
-; CHECK-NEXT:    bgeu .LBB1_2
+; CHECK-NEXT:    mov r4, r3 || ldi r3, #1 || cmp r4, #101 || bgeu .LBB1_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB1_2:
@@ -36,10 +32,7 @@ define i64 @setcc_ugt_imm(i64 %a) {
 define i64 @setcc_sgt(i64 %a, i64 %b) {
 ; CHECK-LABEL: setcc_sgt:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    mov r5, r3
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    cmp r4, r5
-; CHECK-NEXT:    blt .LBB2_2
+; CHECK-NEXT:    mov r5, r3 || ldi r3, #1 || cmp r4, r5 || blt .LBB2_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB2_2:
@@ -55,11 +48,8 @@ define void @loop(ptr %p, i64 %n) {
 ; CHECK-NEXT:    ldi r5, #0
 ; CHECK-NEXT:  .LBB3_1: ; %body
 ; CHECK-NEXT:    ; =>This Inner Loop Header: Depth=1
-; CHECK-NEXT:    st [r3 + 0], r5
-; CHECK-NEXT:    add r5, r5, #1
-; CHECK-NEXT:    add r3, r3, #8
-; CHECK-NEXT:    cmp r4, r5
-; CHECK-NEXT:    bne .LBB3_1
+; CHECK-NEXT:    st [r3 + 0], r5 || add r5, r5, #1 || add r3, r3, #8
+; CHECK-NEXT:    cmp r4, r5 || bne .LBB3_1
 ; CHECK-NEXT:  ; %bb.2: ; %exit
 ; CHECK-NEXT:    ret
 entry:
@@ -78,30 +68,20 @@ exit:
 define i64 @switch(i64 %x) {
 ; CHECK-LABEL: switch:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    cmp r3, #4
-; CHECK-NEXT:    bgeu .LBB4_6
+; CHECK-NEXT:    cmp r3, #4 || bgeu .LBB4_6
 ; CHECK-NEXT:  ; %bb.1:
-; CHECK-NEXT:    shl r3, r3, #3
-; CHECK-NEXT:    ldiu r4, #%lo24(.LJTI4_0)
-; CHECK-NEXT:    ldiuh r4, #%hi24(.LJTI4_0)
-; CHECK-NEXT:    add r3, r4, r3
-; CHECK-NEXT:    ld r3, [r3 + 0]
-; CHECK-NEXT:    jmp r3
+; CHECK-NEXT:    shl r3, r3, #3 || ldiu r4, #%lo24(.LJTI4_0) || ldiuh r4, #%hi24(.LJTI4_0)
+; CHECK-NEXT:    add r3, r4, r3 || ld r3, [r3 + 0] || jmp r3
 ; CHECK-NEXT:  .LBB4_2: ; %a
-; CHECK-NEXT:    ldi r3, #10
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #10 || ret
 ; CHECK-NEXT:  .LBB4_4: ; %c
-; CHECK-NEXT:    ldi r3, #32
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #32 || ret
 ; CHECK-NEXT:  .LBB4_5: ; %e
-; CHECK-NEXT:    ldi r3, #43
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #43 || ret
 ; CHECK-NEXT:  .LBB4_3: ; %b
-; CHECK-NEXT:    ldi r3, #21
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #21 || ret
 ; CHECK-NEXT:  .LBB4_6: ; %d
-; CHECK-NEXT:    ldi r3, #0
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #0 || ret
   switch i64 %x, label %d [
     i64 0, label %a
     i64 1, label %b

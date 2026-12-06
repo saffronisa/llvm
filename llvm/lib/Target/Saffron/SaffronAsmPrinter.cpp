@@ -7,7 +7,9 @@
 //===----------------------------------------------------------------------===//
 //
 // Lowers MachineInstrs to MCInsts. Each MCInst becomes one bundle in the
-// code emitter (one instruction per bundle; packing is a later milestone).
+// code emitter. A MachineInstr BUNDLE formed by the packetizer
+// (SaffronPacketizer.cpp) becomes a BUNDLE MCInst: PRED 0, then the
+// operations in execution order.
 //
 //===----------------------------------------------------------------------===//
 
@@ -108,9 +110,31 @@ public:
   StringRef getPassName() const override { return "Saffron Assembly Printer"; }
 
   void emitInstruction(const MachineInstr *MI) override {
-    MCInst I;
-    lowerSaffronMachineInstrToMCInst(MI, I, *this);
-    EmitToStreamer(*OutStreamer, I);
+    if (!MI->isBundle()) {
+      MCInst I;
+      lowerSaffronMachineInstrToMCInst(MI, I, *this);
+      EmitToStreamer(*OutStreamer, I);
+      return;
+    }
+
+    MCInst B;
+    B.setOpcode(Saffron::BUNDLE);
+    B.addOperand(MCOperand::createImm(0)); // PRED: unconditional
+    for (auto I = std::next(MI->getIterator()),
+              E = MI->getParent()->instr_end();
+         I != E && I->isInsideBundle(); ++I) {
+      if (I->isMetaInstruction())
+        continue;
+      MCInst *Op = OutContext.createMCInst();
+      lowerSaffronMachineInstrToMCInst(&*I, *Op, *this);
+      // MCStreamer::emitInstruction only scans the top-level operands for
+      // symbols; register the ones the operations use.
+      for (const MCOperand &MO : *Op)
+        if (MO.isExpr())
+          OutStreamer->visitUsedExpr(*MO.getExpr());
+      B.addOperand(MCOperand::createInst(Op));
+    }
+    EmitToStreamer(*OutStreamer, B);
   }
 
   bool PrintAsmOperand(const MachineInstr *MI, unsigned OpNo,

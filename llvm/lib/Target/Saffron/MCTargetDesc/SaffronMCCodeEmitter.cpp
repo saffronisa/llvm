@@ -6,11 +6,15 @@
 //
 //===----------------------------------------------------------------------===//
 //
-// Each MCInst becomes one 32-byte bundle, laid out exactly like a solo
-// instruction from the vasm Saffron backend: a control operation goes in
-// slot 0, an ALU operation in slot 1, every other slot holds a NOP (opcode
-// 0x60) and the header enables only the used slot. Packing several
-// operations into one bundle is left to a later VLIW packetizer.
+// Each MCInst becomes one 32-byte bundle. A single operation is laid out
+// exactly like a solo instruction from the vasm Saffron backend: a control
+// operation goes in slot 0, an ALU operation in slot 1, every other slot
+// holds a NOP (opcode 0x60) and the header enables only the used slot.
+//
+// A BUNDLE MCInst (from the packetizer, the "op || op" assembler syntax or
+// "pred rN") holds the header PRED register number as operand 0 and the
+// operations in execution order after it: ALU operations fill slots 1, 2, 3
+// in order and a control operation, which must come last, goes in slot 0.
 //
 //===----------------------------------------------------------------------===//
 
@@ -39,6 +43,8 @@ namespace {
 class SaffronMCCodeEmitter : public MCCodeEmitter {
   const MCInstrInfo &MCII;
   MCContext &Ctx;
+  // Slot of the operation being encoded; imm24 fixups are relative to it.
+  mutable unsigned CurSlot = 1;
 
 public:
   SaffronMCCodeEmitter(const MCInstrInfo &MCII, MCContext &Ctx)
@@ -98,8 +104,7 @@ SaffronMCCodeEmitter::getImm24OpValue(const MCInst &MI, unsigned OpNo,
     else if (SE->getSpecifier() == Saffron::S_HI24)
       Kind = Saffron::fixup_saffron_hi24;
   }
-  // The operation is always in slot 1 of its bundle.
-  Fixups.push_back(MCFixup::create(Saffron::slotOffset(1), Expr,
+  Fixups.push_back(MCFixup::create(Saffron::slotOffset(CurSlot), Expr,
                                    MCFixupKind(Kind), /*PCRel=*/false));
   return 0;
 }
@@ -123,20 +128,53 @@ void SaffronMCCodeEmitter::encodeInstruction(const MCInst &MI,
                                              SmallVectorImpl<char> &CB,
                                              SmallVectorImpl<MCFixup> &Fixups,
                                              const MCSubtargetInfo &STI) const {
-  const MCInstrDesc &Desc = MCII.get(MI.getOpcode());
-  bool IsCtrl = Desc.TSFlags & 1;
-  unsigned Slot = IsCtrl ? 0 : 1;
-
   uint64_t Slots[Saffron::NumSlots];
   for (uint64_t &S : Slots)
     S = Saffron::NopSlot;
-  Slots[Slot] = getBinaryCodeForInstr(MI, Fixups, STI) & 0x00FFFFFFFFFFFFFFULL;
+  unsigned SlotEn = 0;
+  unsigned Pred = 0;
+
+  auto Place = [&](const MCInst &Op) {
+    bool IsCtrl = MCII.get(Op.getOpcode()).TSFlags & 1;
+    unsigned Slot;
+    if (IsCtrl) {
+      if (SlotEn & 1) {
+        Ctx.reportError(MI.getLoc(), "a bundle has only one control slot");
+        return;
+      }
+      Slot = 0;
+    } else {
+      if (SlotEn & 1) {
+        Ctx.reportError(MI.getLoc(), "the control operation must be the last "
+                                     "operation of a bundle");
+        return;
+      }
+      Slot = SlotEn & 8 ? 4 : SlotEn & 4 ? 3 : SlotEn & 2 ? 2 : 1;
+      if (Slot > 3) {
+        Ctx.reportError(MI.getLoc(), "a bundle has only three ALU slots");
+        return;
+      }
+    }
+    CurSlot = Slot;
+    Slots[Slot] = getBinaryCodeForInstr(Op, Fixups, STI) & 0x00FFFFFFFFFFFFFFULL;
+    SlotEn |= 1u << Slot;
+  };
+
+  if (MI.getOpcode() == Saffron::BUNDLE) {
+    Pred = MI.getOperand(0).getImm();
+    for (unsigned I = 1, E = MI.getNumOperands(); I != E; ++I)
+      Place(*MI.getOperand(I).getInst());
+  } else {
+    Place(MI);
+  }
+  CurSlot = 1;
 
   for (uint64_t S : Slots)
     for (unsigned I = 0; I != Saffron::SlotBytes; ++I)
       CB.push_back(static_cast<char>((S >> (8 * I)) & 0xFF));
 
-  uint32_t Header = (1u << Slot) << Saffron::HdrSlotEnShift;
+  uint32_t Header = (SlotEn << Saffron::HdrSlotEnShift) |
+                    ((Pred & 0xF) << Saffron::HdrPredShift);
   support::endian::write<uint32_t>(CB, Header, llvm::endianness::little);
 }
 

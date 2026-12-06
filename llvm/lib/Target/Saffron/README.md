@@ -10,9 +10,9 @@ emulator. The ISA reference is `docs/isa.md` and the ABI / ELF spec is
 |-----------|-------|
 | M1: MC layer (assembler, disassembler, ELF writer) | done |
 | M2: lld (`lld/ELF/Arch/Saffron.cpp`) | done: static linking |
-| M3: code generation and clang target | done: C, `-O0`..`-O3`, one instruction per bundle |
+| M3: code generation and clang target | done: C, `-O0`..`-O3` |
 | M4: crt0, compiler-rt builtins, picolibc | done |
-| M5: VLIW packetizer | not started |
+| M5: VLIW packetizer | done: greedy in-order packing at `-O1`+ |
 
 ## Code generation (M3)
 
@@ -52,8 +52,31 @@ llvm-objcopy -O binary prog.elf prog.bin
 Yardland's `test_llvm_c` compiles `tests/llvm/c/*.c` this way and compares
 the program's COM1 output with the same program built for the host.
 
-Not yet: DWARF CFI, PIC, TLS, `byval` arguments, native atomics, packing
-more than one instruction per bundle (M5).
+Not yet: DWARF CFI, PIC, TLS, `byval` arguments, native atomics.
+
+## Packetizer (M5)
+
+`SaffronPacketizer.cpp` runs last (`addPreEmitPass2`, `-O1` and above;
+`-mllvm -saffron-packetize=false` turns it off). Yardland runs a bundle's
+slots one after the other, ALU slots 1, 2, 3 then control slot 0, each
+seeing the results of the earlier ones (`docs/isa.md` §5.1). So any run of
+up to three ALU operations followed by at most one control operation keeps
+its meaning in one bundle, in program order, with no dependence check: a
+compare and its branch, an address and its load, a load and the operation
+that uses it all share a bundle. The pass walks each block once and closes a
+bundle after a control operation, after three ALU operations, at the block
+end, and around anything that must stay alone (inline asm, labels, CFI,
+instructions with symbols attached). Debug instructions move after the
+bundle. A MachineInstr BUNDLE becomes a BUNDLE MCInst (PRED 0, then the
+operations), which the code emitter places in slots; imm24 fixups get the
+offset of their slot.
+
+Yardland charges one cycle per bundle, so the bundle count is the cost.
+On `yardland/tests/llvm/c` (-O2) the packed image executes 96,153 bundles
+instead of 287,887 (3.0x fewer) and is 21,392 bytes instead of 56,528.
+
+A Hexagon-style DFA packetizer would only add value with reordering across
+the scheduler's order or with if-conversion to `PRED`; neither is done.
 
 ## Runtime (M4)
 
@@ -100,7 +123,7 @@ Yardland's `test_llvm_libc` (`tests/llvm/libc/`) is the example.
 - Every opcode Yardland executes, in vasm syntax (`add.32 r3, r4, #5`,
   `ld.8 r1, [r2 + 16]`, `beq label`). ABI register names are accepted;
   `llvm-objdump -M abi-names` prints them.
-- One instruction per 32-byte bundle, laid out exactly like a solo vasm
+- A single operation is one 32-byte bundle, laid out exactly like a solo vasm
   instruction: control ops in slot 0, ALU ops in slot 1, NOPs (opcode 0x60)
   elsewhere, SLOT_EN covering the used slot. Code padding is NOP bundles.
 - `%lo24(sym)` / `%hi24(sym)` select address bits [23:0] / [47:24] for an
@@ -110,9 +133,11 @@ Yardland's `test_llvm_libc` (`tests/llvm/libc/`) is the example.
 - The disassembler decodes any bundle, including the multi-slot bundles vasm
   packs; those print as `op1 || op2 || ...` in execution order (slots 1-3,
   then slot 0), prefixed with `pred rN %%` when the header has a predicate.
-
-Not yet: the `pred rN` annotation and explicit multi-slot bundles in the
-assembler.
+- The assembler accepts the same syntax: `op1 || op2 || op3 || ctrl` is one
+  bundle (at most three ALU operations, the control operation last), and
+  `pred rN` (r1-r15, r0 = none) sets the predicate of the next bundle. `||`
+  therefore ends an operand expression; inside parentheses it is still a
+  logical or. A single operation still assembles exactly like vasm.
 
 ## Linking
 

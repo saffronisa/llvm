@@ -24,6 +24,7 @@ LLVMInitializeSaffronTarget() {
   PassRegistry &PR = *PassRegistry::getPassRegistry();
   initializeSaffronAsmPrinterPass(PR);
   initializeSaffronDAGToDAGISelLegacyPass(PR);
+  initializeSaffronPacketizerPass(PR);
 }
 
 SaffronTargetMachine::SaffronTargetMachine(
@@ -64,6 +65,13 @@ public:
   bool addInstSelector() override {
     addPass(createSaffronISelDag(getSaffronTargetMachine(), getOptLevel()));
     return false;
+  }
+
+  // Last, so that no later pass sees bundles. At -O0 every operation keeps
+  // a bundle of its own, which is easier to single-step.
+  void addPreEmitPass2() override {
+    if (getOptLevel() != CodeGenOptLevel::None)
+      addPass(createSaffronPacketizer());
   }
 };
 } // namespace

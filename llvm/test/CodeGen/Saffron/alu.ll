@@ -4,8 +4,7 @@
 define i64 @add(i64 %a, i64 %b) {
 ; CHECK-LABEL: add:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r3, r3, r4 || ret
   %r = add i64 %a, %b
   ret i64 %r
 }
@@ -13,8 +12,7 @@ define i64 @add(i64 %a, i64 %b) {
 define i64 @add_imm(i64 %a) {
 ; CHECK-LABEL: add_imm:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r3, r3, #-8388608
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r3, r3, #-8388608 || ret
   %r = add i64 %a, -8388608
   ret i64 %r
 }
@@ -22,8 +20,7 @@ define i64 @add_imm(i64 %a) {
 define i64 @sub_imm(i64 %a) {
 ; CHECK-LABEL: sub_imm:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r3, r3, #-5
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r3, r3, #-5 || ret
   %r = sub i64 %a, 5
   ret i64 %r
 }
@@ -31,10 +28,7 @@ define i64 @sub_imm(i64 %a) {
 define i64 @logic(i64 %a, i64 %b) {
 ; CHECK-LABEL: logic:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    and r3, r3, r4
-; CHECK-NEXT:    not r3, r3
-; CHECK-NEXT:    and r3, r3, #-256
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    and r3, r3, r4 || not r3, r3 || and r3, r3, #-256 || ret
   %x = and i64 %a, %b
   %y = or i64 %x, 255
   %z = xor i64 %y, -1
@@ -44,10 +38,7 @@ define i64 @logic(i64 %a, i64 %b) {
 define i64 @shifts(i64 %a, i64 %n) {
 ; CHECK-LABEL: shifts:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    shl r3, r3, r4
-; CHECK-NEXT:    shr r3, r3, #3
-; CHECK-NEXT:    shr r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    shl r3, r3, r4 || shr r3, r3, #3 || shr r3, r3, r4 || ret
   %x = shl i64 %a, %n
   %y = lshr i64 %x, 3
   %z = ashr i64 %y, %n
@@ -57,12 +48,8 @@ define i64 @shifts(i64 %a, i64 %n) {
 define i64 @muldiv(i64 %a, i64 %b) {
 ; CHECK-LABEL: muldiv:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    mul r5, r3, r4
-; CHECK-NEXT:    div r5, r5, r4
-; CHECK-NEXT:    divu r5, r5, r3
-; CHECK-NEXT:    mod r4, r5, r4
-; CHECK-NEXT:    modu r3, r4, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    mul r5, r3, r4 || div r5, r5, r4 || divu r5, r5, r3
+; CHECK-NEXT:    mod r4, r5, r4 || modu r3, r4, r3 || ret
   %m = mul i64 %a, %b
   %d = sdiv i64 %m, %b
   %u = udiv i64 %d, %a
@@ -74,8 +61,7 @@ define i64 @muldiv(i64 %a, i64 %b) {
 define i64 @mulh(i64 %a, i64 %b) {
 ; CHECK-LABEL: mulh:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    mulh r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    mulh r3, r3, r4 || ret
   %ea = sext i64 %a to i128
   %eb = sext i64 %b to i128
   %m = mul i128 %ea, %eb
@@ -87,11 +73,8 @@ define i64 @mulh(i64 %a, i64 %b) {
 define i64 @bits(i64 %a) {
 ; CHECK-LABEL: bits:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    clz r3, r3
-; CHECK-NEXT:    ctz r3, r3
-; CHECK-NEXT:    shl r3, r3, #56
-; CHECK-NEXT:    rol r3, r3, #13
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    clz r3, r3 || ctz r3, r3 || shl r3, r3, #56
+; CHECK-NEXT:    rol r3, r3, #13 || ret
   %c = call i64 @llvm.ctlz.i64(i64 %a, i1 false)
   %t = call i64 @llvm.cttz.i64(i64 %c, i1 true)
   %b = call i64 @llvm.bswap.i64(i64 %t)
@@ -102,8 +85,7 @@ define i64 @bits(i64 %a) {
 define i64 @zext32(i32 %a) {
 ; CHECK-LABEL: zext32:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add.32 r3, r3, #0
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add.32 r3, r3, #0 || ret
   %r = zext i32 %a to i64
   ret i64 %r
 }
@@ -111,9 +93,7 @@ define i64 @zext32(i32 %a) {
 define i64 @sext16(i16 %a) {
 ; CHECK-LABEL: sext16:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    shl r3, r3, #48
-; CHECK-NEXT:    sar r3, r3, #48
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    shl r3, r3, #48 || sar r3, r3, #48 || ret
   %r = sext i16 %a to i64
   ret i64 %r
 }

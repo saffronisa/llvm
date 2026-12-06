@@ -7,11 +7,8 @@
 define double @arith(double %a, double %b) {
 ; CHECK-LABEL: arith:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    fadd f2, f0, f1
-; CHECK-NEXT:    fsub f2, f2, f1
-; CHECK-NEXT:    fmul f0, f2, f0
-; CHECK-NEXT:    fdiv f0, f0, f1
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    fadd f2, f0, f1 || fsub f2, f2, f1 || fmul f0, f2, f0
+; CHECK-NEXT:    fdiv f0, f0, f1 || ret
   %s = fadd double %a, %b
   %d = fsub double %s, %b
   %m = fmul double %d, %a
@@ -22,11 +19,8 @@ define double @arith(double %a, double %b) {
 define double @conv(i64 %i, double %d) {
 ; CHECK-LABEL: conv:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    fcvti f1, r3
-; CHECK-NEXT:    fcvtf r3, f0
-; CHECK-NEXT:    fcvti f0, r3
-; CHECK-NEXT:    fadd f0, f1, f0
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    fcvti f1, r3 || fcvtf r3, f0 || fcvti f0, r3
+; CHECK-NEXT:    fadd f0, f1, f0 || ret
   %f = sitofp i64 %i to double
   %t = fptosi double %d to i64
   %g = sitofp i64 %t to double
@@ -37,16 +31,9 @@ define double @conv(i64 %i, double %d) {
 define double @neg_abs(double %a) {
 ; CHECK-LABEL: neg_abs:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    fmovi r3, f0
-; CHECK-NEXT:    ldiu r4, #16777215
-; CHECK-NEXT:    ldiu r5, #16777215
-; CHECK-NEXT:    ldiuh r5, #255
-; CHECK-NEXT:    ldih r4, #127
-; CHECK-NEXT:    shl r4, r4, #32
-; CHECK-NEXT:    or r4, r4, r5
-; CHECK-NEXT:    and r3, r3, r4
-; CHECK-NEXT:    fmovi f0, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    fmovi r3, f0 || ldiu r4, #16777215 || ldiu r5, #16777215
+; CHECK-NEXT:    ldiuh r5, #255 || ldih r4, #127 || shl r4, r4, #32
+; CHECK-NEXT:    or r4, r4, r5 || and r3, r3, r4 || fmovi f0, r3 || ret
   %n = fneg double %a
   %b = call double @llvm.fabs.f64(double %n)
   ret double %b
@@ -55,9 +42,7 @@ define double @neg_abs(double %a) {
 define i64 @olt(double %a, double %b) {
 ; CHECK-LABEL: olt:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    fcmp f0, f1
-; CHECK-NEXT:    bmi .LBB3_2
+; CHECK-NEXT:    ldi r3, #1 || fcmp f0, f1 || bmi .LBB3_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB3_2:
@@ -70,9 +55,7 @@ define i64 @olt(double %a, double %b) {
 define i64 @ogt(double %a, double %b) {
 ; CHECK-LABEL: ogt:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    fcmp f1, f0
-; CHECK-NEXT:    bmi .LBB4_2
+; CHECK-NEXT:    ldi r3, #1 || fcmp f1, f0 || bmi .LBB4_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB4_2:
@@ -85,9 +68,7 @@ define i64 @ogt(double %a, double %b) {
 define i64 @une(double %a, double %b) {
 ; CHECK-LABEL: une:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    fcmp f0, f1
-; CHECK-NEXT:    bne .LBB5_2
+; CHECK-NEXT:    ldi r3, #1 || fcmp f0, f1 || bne .LBB5_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB5_2:
@@ -100,24 +81,15 @@ define i64 @une(double %a, double %b) {
 define i64 @uno(double %a, double %b) {
 ; CHECK-LABEL: uno:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    fcmp f1, f1
-; CHECK-NEXT:    ldi r4, #1
-; CHECK-NEXT:    beq .LBB6_1
+; CHECK-NEXT:    ldi r3, #1 || fcmp f1, f1 || ldi r4, #1 || beq .LBB6_1
 ; CHECK-NEXT:  ; %bb.2:
-; CHECK-NEXT:    fcmp f0, f0
-; CHECK-NEXT:    beq .LBB6_3
+; CHECK-NEXT:    fcmp f0, f0 || beq .LBB6_3
 ; CHECK-NEXT:  .LBB6_4:
-; CHECK-NEXT:    or r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    or r3, r3, r4 || ret
 ; CHECK-NEXT:  .LBB6_1:
-; CHECK-NEXT:    ldi r4, #0
-; CHECK-NEXT:    fcmp f0, f0
-; CHECK-NEXT:    bne .LBB6_4
+; CHECK-NEXT:    ldi r4, #0 || fcmp f0, f0 || bne .LBB6_4
 ; CHECK-NEXT:  .LBB6_3:
-; CHECK-NEXT:    ldi r3, #0
-; CHECK-NEXT:    or r3, r3, r4
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #0 || or r3, r3, r4 || ret
   %c = fcmp uno double %a, %b
   %r = zext i1 %c to i64
   ret i64 %r
@@ -126,24 +98,17 @@ define i64 @uno(double %a, double %b) {
 define double @select_oge(double %a, double %b) {
 ; CHECK-LABEL: select_oge:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #1
-; CHECK-NEXT:    fcmp f0, f1
-; CHECK-NEXT:    ldi r4, #1
-; CHECK-NEXT:    beq .LBB7_2
+; CHECK-NEXT:    ldi r3, #1 || fcmp f0, f1 || ldi r4, #1 || beq .LBB7_2
 ; CHECK-NEXT:  ; %bb.1:
 ; CHECK-NEXT:    ldi r4, #0
 ; CHECK-NEXT:  .LBB7_2:
-; CHECK-NEXT:    fcmp f1, f0
-; CHECK-NEXT:    bmi .LBB7_4
+; CHECK-NEXT:    fcmp f1, f0 || bmi .LBB7_4
 ; CHECK-NEXT:  ; %bb.3:
 ; CHECK-NEXT:    ldi r3, #0
 ; CHECK-NEXT:  .LBB7_4:
-; CHECK-NEXT:    or r3, r3, r4
-; CHECK-NEXT:    cmp r3, #0
-; CHECK-NEXT:    bne .LBB7_6
+; CHECK-NEXT:    or r3, r3, r4 || cmp r3, #0 || bne .LBB7_6
 ; CHECK-NEXT:  ; %bb.5:
-; CHECK-NEXT:    fmovi r31, f1
-; CHECK-NEXT:    fmovi f0, r31
+; CHECK-NEXT:    fmovi r31, f1 || fmovi f0, r31
 ; CHECK-NEXT:  .LBB7_6:
 ; CHECK-NEXT:    ret
   %c = fcmp oge double %a, %b
@@ -154,22 +119,12 @@ define double @select_oge(double %a, double %b) {
 define void @copy(ptr %p, double %a, double %b) {
 ; CHECK-LABEL: copy:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    add r2, r2, #-16
-; CHECK-NEXT:    st [r2 + 8], r1 ; 8-byte Folded Spill
-; CHECK-NEXT:    st [r2 + 0], r18 ; 8-byte Folded Spill
-; CHECK-NEXT:    fmovi r31, f0
-; CHECK-NEXT:    fmovi f2, r31
-; CHECK-NEXT:    mov r18, r3
-; CHECK-NEXT:    fmovi r31, f1
-; CHECK-NEXT:    fmovi f0, r31
-; CHECK-NEXT:    fmovi r31, f2
-; CHECK-NEXT:    fmovi f1, r31
-; CHECK-NEXT:    call take2
-; CHECK-NEXT:    fst [r18], f0
-; CHECK-NEXT:    ld r18, [r2 + 0] ; 8-byte Folded Reload
-; CHECK-NEXT:    ld r1, [r2 + 8] ; 8-byte Folded Reload
-; CHECK-NEXT:    add r2, r2, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    add r2, r2, #-16 || st [r2 + 8], r1 || st [r2 + 0], r18 ; 16-byte Folded Spill
+; CHECK-NEXT:    fmovi r31, f0 || fmovi f2, r31 || mov r18, r3
+; CHECK-NEXT:    fmovi r31, f1 || fmovi f0, r31 || fmovi r31, f2
+; CHECK-NEXT:    fmovi f1, r31 || call take2
+; CHECK-NEXT:    fst [r18], f0 || ld r18, [r2 + 0] || ld r1, [r2 + 8] ; 16-byte Folded Reload
+; CHECK-NEXT:    add r2, r2, #16 || ret
   %s = call double @take2(double %b, double %a)
   store double %s, ptr %p
   ret void

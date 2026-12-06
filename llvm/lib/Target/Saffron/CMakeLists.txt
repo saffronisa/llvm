@@ -20,6 +20,7 @@ add_llvm_target(SaffronCodeGen
   SaffronInstrInfo.cpp
   SaffronISelDAGToDAG.cpp
   SaffronISelLowering.cpp
+  SaffronPacketizer.cpp
   SaffronRegisterInfo.cpp
   SaffronSelectionDAGInfo.cpp
   SaffronSubtarget.cpp

@@ -6,47 +6,36 @@
 define i64 @simm24() {
 ; CHECK-LABEL: simm24:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #-8388608
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #-8388608 || ret
   ret i64 -8388608
 }
 
 define i64 @uimm24() {
 ; CHECK-LABEL: uimm24:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldiu r3, #16777215
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldiu r3, #16777215 || ret
   ret i64 16777215
 }
 
 define i64 @int48() {
 ; CHECK-LABEL: int48:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #6743532
-; CHECK-NEXT:    ldih r3, #-7359
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #6743532 || ldih r3, #-7359 || ret
   ret i64 -123456789012
 }
 
 define i64 @full64() {
 ; CHECK-LABEL: full64:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldiu r3, #11259375
-; CHECK-NEXT:    ldiuh r3, #137
-; CHECK-NEXT:    ldi r4, #2311527
-; CHECK-NEXT:    ldih r4, #1
-; CHECK-NEXT:    shl r4, r4, #32
-; CHECK-NEXT:    or r3, r4, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldiu r3, #11259375 || ldiuh r3, #137 || ldi r4, #2311527
+; CHECK-NEXT:    ldih r4, #1 || shl r4, r4, #32 || or r3, r4, r3 || ret
   ret i64 81985529216486895
 }
 
 define i64 @hi_only() {
 ; CHECK-LABEL: hi_only:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #0
-; CHECK-NEXT:    ldih r3, #-256
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #0 || ldih r3, #-256 || ret
   ret i64 -4294967296
 }
 
@@ -55,29 +44,21 @@ define i64 @hi_only() {
 define ptr @address() {
 ; CHECK-LABEL: address:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldiu r3, #%lo24(g)
-; CHECK-NEXT:    ldiuh r3, #%hi24(g)
-; CHECK-NEXT:    add r3, r3, #16
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldiu r3, #%lo24(g) || ldiuh r3, #%hi24(g) || add r3, r3, #16 || ret
   ret ptr getelementptr (i8, ptr @g, i64 16)
 }
 
 define double @fpconst() {
 ; CHECK-LABEL: fpconst:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #786432
-; CHECK-NEXT:    ldih r3, #-64
-; CHECK-NEXT:    shl r3, r3, #32
-; CHECK-NEXT:    fmovi f0, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #786432 || ldih r3, #-64 || shl r3, r3, #32
+; CHECK-NEXT:    fmovi f0, r3 || ret
   ret double -3.5
 }
 
 define double @fpzero() {
 ; CHECK-LABEL: fpzero:
 ; CHECK:       ; %bb.0:
-; CHECK-NEXT:    ldi r3, #0
-; CHECK-NEXT:    fmovi f0, r3
-; CHECK-NEXT:    ret
+; CHECK-NEXT:    ldi r3, #0 || fmovi f0, r3 || ret
   ret double 0.0
 }

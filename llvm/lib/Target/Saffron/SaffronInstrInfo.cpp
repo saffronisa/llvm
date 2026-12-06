@@ -159,7 +159,11 @@ Register SaffronInstrInfo::isStoreToStackSlot(const MachineInstr &MI,
 
 // Each instruction is emitted as a whole 32-byte bundle.
 unsigned SaffronInstrInfo::getInstSizeInBytes(const MachineInstr &MI) const {
-  if (MI.isMetaInstruction() || MI.getDesc().isPseudo())
+  // A packed bundle is one 32-byte bundle; its operations add nothing.
+  if (MI.isBundle())
+    return Saffron::BundleBytes;
+  if (MI.isInsideBundle() || MI.isMetaInstruction() ||
+      MI.getDesc().isPseudo())
     return 0;
   if (MI.getOpcode() == TargetOpcode::INLINEASM ||
       MI.getOpcode() == TargetOpcode::INLINEASM_BR) {
